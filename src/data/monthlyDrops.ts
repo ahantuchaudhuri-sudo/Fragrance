@@ -85,8 +85,8 @@ export function createBatchCode(monthKey: string, suffix: string): string {
 
 export function buildDefaultMonthlyDrops(now: Date = new Date()): MonthlyDrop[] {
   const thisMonth = getMonthKey(now, 0);
-  const nextMonth = getMonthKey(now, 1);
-  const monthAfter = getMonthKey(now, 2);
+  const nextMonth = getMonthKey(now, absoluteMonthIndex(thisMonth) >= absoluteMonthIndex('2026-12') && (absoluteMonthIndex(thisMonth) - absoluteMonthIndex('2026-12')) % 2 === 0 ? 2 : 1);
+  const monthAfter = getMonthKey(now, absoluteMonthIndex(thisMonth) >= absoluteMonthIndex('2026-12') && (absoluteMonthIndex(thisMonth) - absoluteMonthIndex('2026-12')) % 2 === 0 ? 4 : 3);
 
   return [
     {
@@ -110,7 +110,7 @@ export function buildDefaultMonthlyDrops(now: Date = new Date()): MonthlyDrop[] 
       releaseMonth: thisMonth,
       releaseLabel: formatMonthLabel(thisMonth),
       batchCode: createBatchCode(thisMonth, 'MNR'),
-      status: 'fresh_stock',
+      status: absoluteMonthIndex(thisMonth) >= absoluteMonthIndex('2026-12') && (absoluteMonthIndex(thisMonth) - absoluteMonthIndex('2026-12')) % 2 === 0 ? 'fresh_stock' : 'upcoming',
       allocation: 40,
       price: 2299,
       notes: 'Smoked agarwood · Aged sandalwood · Black saffron',
@@ -259,18 +259,18 @@ export function reconcileMonthlyDropsForDate(
   drops: MonthlyDrop[],
   now: Date = new Date(),
 ): MonthlyDrop[] {
-  const currentMonth = getMonthKey(now, 0);
+  const currentMonth = getMonthKey(now, 0), isRestockMonth = currentMonth >= '2026-12' && (absoluteMonthIndex(currentMonth) - absoluteMonthIndex('2026-12')) % 2 === 0;
   const currentLabel = formatMonthLabel(currentMonth);
   const baseDrops = drops.length > 0 ? drops : buildDefaultMonthlyDrops(now);
 
   // Drop all expired stock from previous months and promote current-month drops.
   const updated: MonthlyDrop[] = baseDrops
-    .filter((drop) => drop.releaseMonth >= currentMonth)
+    .filter((drop) => drop.releaseMonth > currentMonth || (drop.releaseMonth === currentMonth && isRestockMonth))
     .map((drop) => {
-      if (drop.status === 'upcoming' && drop.releaseMonth === currentMonth) {
+      if (drop.status === 'upcoming' && drop.releaseMonth === currentMonth && isRestockMonth) {
         return {
           ...drop,
-          status: 'fresh_stock',
+          status: 'fresh_stock', && (absoluteMonthIndex(thisMonth) - absoluteMonthIndex('2026-12')) % 2 === 0 ? 'fresh_stock' : 'upcoming',
           releaseLabel: currentLabel,
           subtitle: GENERIC_UPCOMING_SUBTITLES.has(drop.subtitle)
             ? 'Fresh Monthly Batch'
@@ -296,7 +296,7 @@ export function reconcileMonthlyDropsForDate(
     (d) => d.releaseMonth === currentMonth && d.status === 'fresh_stock',
   ).length;
   let fillSalt = 0;
-  while (currentMonthFreshCount < 2 && fillSalt < MONTHLY_RELEASE_ROTATION.length) {
+  while (isRestockMonth && currentMonthFreshCount < 2 && fillSalt < MONTHLY_RELEASE_ROTATION.length) {
     const template = pickTemplateForMonth(currentMonth, fillSalt);
     fillSalt += 1;
     const newId = `${template.baseId}-${currentMonth.replace('-', '')}`;
@@ -324,7 +324,7 @@ export function reconcileMonthlyDropsForDate(
   }
 
   // Always keep upcoming queue populated for the next 2 calendar months.
-  const futureMonths = [getMonthKey(now, 1), getMonthKey(now, 2)];
+  const futureMonths = [getMonthKey(now, isRestockMonth ? 2 : 1), getMonthKey(now, isRestockMonth ? 4 : 3)];
   for (const targetMonth of futureMonths) {
     const alreadyScheduled = updated.some(
       (d) => d.status === 'upcoming' && d.releaseMonth === targetMonth,
