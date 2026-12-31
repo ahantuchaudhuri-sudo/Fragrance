@@ -36,12 +36,18 @@ npm run build
    - `RAZORPAY_KEY_ID` — your `rzp_test_...` (test) or `rzp_live_...` (live) key ID
    - `RAZORPAY_KEY_SECRET` — matching Razorpay secret (server-only)
    - `RAZORPAY_WEBHOOK_SECRET` — matching webhook signing secret (server-only)
-   - `VITE_GOOGLE_MAPS_API_KEY` — *optional*; pan-India PIN & address lookup works automatically without it
+   - `VITE_GOOGLE_MAPS_API_KEY` — enables Google Places address suggestions and the embedded receipt map. Enable Places API (New) and Maps Embed API, and restrict the key to your site. Without the key, address search uses the existing fallback and the receipt still has an **Open map** Google Maps link.
+   - `WHATSAPP_ACCESS_TOKEN` — WhatsApp Cloud API access token (server-only)
+   - `WHATSAPP_PHONE_NUMBER_ID` — sender phone-number ID from Meta's WhatsApp API setup (not the visible phone number)
+   - `WHATSAPP_ORDER_TEMPLATE` — approved WhatsApp utility template name; defaults to `gitt_order_confirmation`
+   - `WHATSAPP_TEMPLATE_LANGUAGE` — approved template language code; defaults to `en`
+   - `WHATSAPP_GRAPH_API_VERSION` — Graph API version; defaults to `v27.0`
 4. Redeploy after adding environment variables.
 5. In **Razorpay Dashboard → Account & Settings → Webhooks**, add:
    - URL: `https://<your-vercel-domain>/api/webhooks/razorpay`
    - Secret: same value as `RAZORPAY_WEBHOOK_SECRET`
    - Active events: `payment.captured`, `order.paid`
+6. In **WhatsApp Manager**, connect the sender number, create and get approval for a utility template named `gitt_order_confirmation`, then add the WhatsApp environment variables above in Vercel. Example template body (five body placeholders, in order): `Hey {{1}} 👋 We've received order {{2}} successfully. Payment: {{3}}. Delivering to: {{4}}. Map: {{5}}. With love, The Bombay Lab.` Customers must check the WhatsApp order confirmation box at checkout to receive the message. The app sends it after a Razorpay payment is verified or a COD order is accepted. WhatsApp delivery requires Meta Cloud API credentials and an approved template; the sender phone number alone is not sufficient.
 
 ## Promo Codes
 
