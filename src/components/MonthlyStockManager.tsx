@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Copy, Download, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { formatPrice } from '@/src/data/catalog';
 import {
   MONTHLY_DROP_ARTWORK,
@@ -18,7 +18,8 @@ export default function MonthlyStockManager() {
     updateMonthlyDrop,
     removeMonthlyDrop,
     resetMonthlyDrops,
-    showToast,
+    ownerToken,
+    logoutOwner,
   } = useStore();
 
   const [waitlistCounts, setWaitlistCounts] = useState<Record<string, number>>({});
@@ -32,7 +33,10 @@ export default function MonthlyStockManager() {
   const [dropError, setDropError] = useState('');
 
   useEffect(() => {
-    fetch('/api/drops/waitlist-counts')
+    if (!ownerToken) return;
+    fetch('/api/drops/waitlist-counts', {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { counts?: Record<string, number> } | null) => {
         if (data?.counts) setWaitlistCounts(data.counts);
@@ -40,7 +44,7 @@ export default function MonthlyStockManager() {
       .catch(() => {
         // leave counts empty if offline
       });
-  }, []);
+  }, [ownerToken]);
 
   const orderedDrops = sortMonthlyDrops(monthlyDrops);
 
@@ -65,28 +69,6 @@ export default function MonthlyStockManager() {
     setDropNotes('');
   };
 
-  const handleCopyDropsJson = async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(orderedDrops, null, 2));
-      showToast('Copied monthly drops JSON for GitHub.');
-    } catch {
-      showToast('Select and copy the schedule manually.');
-    }
-  };
-
-  const handleDownloadDropsJson = () => {
-    const blob = new Blob([JSON.stringify(orderedDrops, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `monthly-drops-${getMonthKey()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Downloaded monthly drops JSON.');
-  };
-
   return (
     <div className="mt-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,29 +77,12 @@ export default function MonthlyStockManager() {
             Monthly Stock &amp; Upcoming Drops
           </h2>
           <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-            Auto-updates every month: old months&apos; stock is removed automatically, new
-            current-month stock goes live as Fresh Stock, and the next two months queue without
-            manual edits. Add custom releases below, or export JSON for{' '}
-            <code>src/data/monthlyDrops.ts</code> on GitHub/Vercel.
+            Runs automatically every month indefinitely: previous months&apos; stock is cleared,
+            new current-month batches launch as Fresh Stock, and the next two months queue without
+            manual edits.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleCopyDropsJson}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-800 hover:border-[#8a6d46] dark:border-stone-700 dark:text-stone-200 dark:hover:border-[#e5cfa8]"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copy JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadDropsJson}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-800 hover:border-[#8a6d46] dark:border-stone-700 dark:text-stone-200 dark:hover:border-[#e5cfa8]"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Download JSON</span>
-          </button>
           <button
             type="button"
             onClick={resetMonthlyDrops}
@@ -125,6 +90,14 @@ export default function MonthlyStockManager() {
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset Defaults</span>
+          </button>
+          <button
+            type="button"
+            onClick={logoutOwner}
+            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700 hover:border-stone-900 dark:border-stone-700 dark:text-stone-200 dark:hover:border-stone-300"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>Lock</span>
           </button>
         </div>
       </div>

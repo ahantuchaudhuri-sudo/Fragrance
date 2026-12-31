@@ -47,6 +47,12 @@ interface StoreContextValue {
   subtotal: number;
   shippingFee: number;
   totalQuantity: number;
+  isOwner: boolean;
+  ownerToken: string | null;
+  ownerAuthStatus: { configured: boolean; claimed: boolean } | null;
+  loginOwner: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  claimOwner: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logoutOwner: () => void;
   addToCart: (product: Product, variant: ProductVariant, quantity?: number) => void;
   updateQuantity: (variantId: string, quantity: number) => void;
   removeFromCart: (variantId: string) => void;
@@ -118,6 +124,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const saved = readJson<string[] | null>(DROP_SUBS_KEY, null);
     return Array.isArray(saved) ? saved : [];
   });
+  const [ownerToken, setOwnerToken] = useState<string | null>(null);
+  const [ownerAuthStatus, setOwnerAuthStatus] = useState<{
+    configured: boolean;
+    claimed: boolean;
+  } | null>(null);
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState<PolicyType>(null);
@@ -164,6 +175,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/admin/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean; claimed?: boolean } | null) => {
+        if (cancelled || !data) return;
+        setOwnerAuthStatus({
+          configured: Boolean(data.configured),
+          claimed: Boolean(data.claimed),
+        });
+      })
+      .catch(() => {
+        // leave status null if offline
+      });
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -290,12 +320,68 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLiquidVfx((prev) => !prev);
   }, []);
 
+  const isOwner = Boolean(ownerToken);
+
+  const loginOwner = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+        const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+        if (!res.ok || !data.token) {
+          return { ok: false, error: data.error ?? 'Incorrect owner email or password.' };
+        }
+        setOwnerToken(data.token);
+        showToast('Owner access unlocked.');
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Could not reach server to verify owner login.' };
+      }
+    },
+    [showToast],
+  );
+
+  const claimOwner = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/admin/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+        const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
+        if (!res.ok || !data.token) {
+          return { ok: false, error: data.error ?? 'Could not set up owner password.' };
+        }
+        setOwnerAuthStatus((prev) => ({
+          configured: prev?.configured ?? false,
+          claimed: true,
+        }));
+        setOwnerToken(data.token);
+        showToast('Owner password saved and access unlocked.');
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Could not reach server to save owner password.' };
+      }
+    },
+    [showToast],
+  );
+
+  const logoutOwner = useCallback(() => {
+    setOwnerToken(null);
+    showToast('Owner access locked.');
+  }, [showToast]);
+
   const addMonthlyDrop = useCallback(
     (drop: MonthlyDrop) => {
+      if (!isOwner) return;
       setMonthlyDrops((prev) => [drop, ...prev.filter((d) => d.id !== drop.id)]);
       showToast(`Scheduled ${drop.title} for ${drop.releaseLabel}.`);
     },
-    [showToast],
+    [isOwner, showToast],
   );
 
   const updateMonthlyDrop = useCallback(
@@ -303,6 +389,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       id: string,
       patch: Partial<Pick<MonthlyDrop, 'status' | 'allocation' | 'releaseMonth' | 'price'>>,
     ) => {
+      if (!isOwner) return;
       setMonthlyDrops((prev) =>
         prev.map((d) => {
           if (d.id !== id) return d;
@@ -319,21 +406,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
       showToast('Monthly stock updated.');
     },
-    [showToast],
+    [isOwner, showToast],
   );
 
   const removeMonthlyDrop = useCallback(
     (id: string) => {
+      if (!isOwner) return;
       setMonthlyDrops((prev) => prev.filter((d) => d.id !== id));
       showToast('Removed drop from schedule.');
     },
-    [showToast],
+    [isOwner, showToast],
   );
 
   const resetMonthlyDrops = useCallback(() => {
+    if (!isOwner) return;
     setMonthlyDrops(reconcileMonthlyDropsForDate(buildDefaultMonthlyDrops()));
     showToast('Restored default monthly schedule.');
-  }, [showToast]);
+  }, [isOwner, showToast]);
 
   const subscribeToDrop = useCallback(
     async (dropId: string, rawEmail: string): Promise<{ ok: boolean; error?: string }> => {
@@ -508,6 +597,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       subtotal,
       shippingFee,
       totalQuantity,
+      isOwner,
+      ownerToken,
+      ownerAuthStatus,
+      loginOwner,
+      claimOwner,
+      logoutOwner,
       addToCart,
       updateQuantity,
       removeFromCart,
@@ -547,6 +642,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       subtotal,
       shippingFee,
       totalQuantity,
+      isOwner,
+      ownerToken,
+      ownerAuthStatus,
+      loginOwner,
+      claimOwner,
+      logoutOwner,
       addToCart,
       updateQuantity,
       removeFromCart,

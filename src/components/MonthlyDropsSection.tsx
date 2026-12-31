@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<MonthlyDrop['status'], string> = {
 };
 
 export default function MonthlyDropsSection({ navigate }: MonthlyDropsSectionProps) {
-  const { monthlyDrops, dropSubscriptions, subscribeToDrop } = useStore();
+  const { monthlyDrops, dropSubscriptions, subscribeToDrop, isOwner } = useStore();
   const [notifyOpenId, setNotifyOpenId] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState('');
   const [notifyError, setNotifyError] = useState('');
@@ -58,14 +58,16 @@ export default function MonthlyDropsSection({ navigate }: MonthlyDropsSectionPro
               arrivals or join the alert list for upcoming releases.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'account', tab: 'drops' })}
-            className="inline-flex shrink-0 items-center gap-1 text-sm text-stone-700 transition-colors hover:text-[#8a6d46] dark:text-stone-300 dark:hover:text-[#e5cfa8]"
-          >
-            <span>Manage monthly stock</span>
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => navigate({ page: 'account', tab: 'drops' })}
+              className="inline-flex shrink-0 items-center gap-1 text-sm text-stone-700 transition-colors hover:text-[#8a6d46] dark:text-stone-300 dark:hover:text-[#e5cfa8]"
+            >
+              <span>Manage monthly stock</span>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">

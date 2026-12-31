@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Package, Trash2, User } from 'lucide-react';
+import { Lock, Package, Trash2, User } from 'lucide-react';
 import { PRODUCTS, formatPrice } from '@/src/data/catalog';
 import { useStore } from '@/src/context/StoreContext';
 import MonthlyStockManager from '@/src/components/MonthlyStockManager';
@@ -89,6 +89,94 @@ export function ForgotPasswordPage({ navigate }: { navigate: (next: RouteView) =
   );
 }
 
+function OwnerAccessGate() {
+  const { ownerAuthStatus, loginOwner, claimOwner } = useStore();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const needsSetup =
+    ownerAuthStatus !== null && !ownerAuthStatus.configured && !ownerAuthStatus.claimed;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    const res = needsSetup
+      ? await claimOwner(email, password)
+      : await loginOwner(email, password);
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.error ?? 'Owner verification failed.');
+    }
+  };
+
+  return (
+    <div className="mt-8 max-w-md border border-stone-200 bg-white p-7 dark:border-stone-800 dark:bg-stone-900">
+      <Lock className="h-5 w-5 text-[#8a6d46] dark:text-[#d4b380]" strokeWidth={1.6} />
+      <h2 className="font-display mt-3 text-2xl text-stone-900 dark:text-stone-50">
+        {needsSetup ? 'Set Up Owner Access' : 'Owner Access Only'}
+      </h2>
+      <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+        {needsSetup
+          ? 'Create your owner email and password to lock Monthly Stock editing to you alone. For production on Vercel, set OWNER_ADMIN_EMAIL and OWNER_ADMIN_PASSWORD in Environment Variables.'
+          : 'Only the store owner can add stock, change batch status, or remove bottles. Sign in with your owner credentials to manage Monthly Stock.'}
+      </p>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <div>
+          <label
+            htmlFor="owner-email"
+            className="block text-xs font-medium text-stone-700 dark:text-stone-300"
+          >
+            Owner Email
+          </label>
+          <input
+            id="owner-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="mt-1.5 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="owner-password"
+            className="block text-xs font-medium text-stone-700 dark:text-stone-300"
+          >
+            {needsSetup ? 'Create Owner Password (min 8 chars)' : 'Owner Password'}
+          </label>
+          <input
+            id="owner-password"
+            type="password"
+            required
+            minLength={needsSetup ? 8 : 1}
+            autoComplete={needsSetup ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="mt-1.5 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-900 focus:border-stone-900 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+          />
+        </div>
+        {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full rounded-full bg-stone-900 px-5 py-2.5 text-xs font-medium tracking-wider text-stone-50 transition-colors hover:bg-[#8a6d46] disabled:opacity-60 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-[#e5cfa8]"
+        >
+          {submitting
+            ? 'Verifying…'
+            : needsSetup
+              ? 'Save & Unlock Owner Access'
+              : 'Unlock Monthly Stock'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export function AccountDashboard({
   initialTab = 'orders',
   navigate,
@@ -96,7 +184,8 @@ export function AccountDashboard({
   initialTab?: 'profile' | 'orders' | 'wishlist' | 'drops';
   navigate: (next: RouteView) => void;
 }) {
-  const { currentUser, signOut, orders, wishlist, toggleWishlist, monthlyDrops } = useStore();
+  const { currentUser, signOut, orders, wishlist, toggleWishlist, monthlyDrops, isOwner } =
+    useStore();
   const [tab, setTab] = useState<'profile' | 'orders' | 'wishlist' | 'drops'>(initialTab);
 
   useEffect(() => {
@@ -104,6 +193,14 @@ export function AccountDashboard({
   }, [initialTab]);
 
   const savedProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));
+  const tabs = [
+    { id: 'orders' as const, label: `Orders (${orders.length})` },
+    { id: 'wishlist' as const, label: `Wishlist (${savedProducts.length})` },
+    ...(isOwner
+      ? [{ id: 'drops' as const, label: `Monthly Stock (${monthlyDrops.length})` }]
+      : []),
+    { id: 'profile' as const, label: 'Profile' },
+  ];
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-14 lg:px-8 lg:py-20">
@@ -134,12 +231,7 @@ export function AccountDashboard({
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2 border-b border-stone-200 pb-4 dark:border-stone-800">
-        {([
-          { id: 'orders', label: `Orders (${orders.length})` },
-          { id: 'wishlist', label: `Wishlist (${savedProducts.length})` },
-          { id: 'drops', label: `Monthly Stock (${monthlyDrops.length})` },
-          { id: 'profile', label: 'Profile' },
-        ] as const).map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -248,7 +340,7 @@ export function AccountDashboard({
         </div>
       )}
 
-      {tab === 'drops' && <MonthlyStockManager />}
+      {tab === 'drops' && (isOwner ? <MonthlyStockManager /> : <OwnerAccessGate />)}
 
       {tab === 'profile' && (
         <div className="mt-8 max-w-lg border border-stone-200 bg-white p-7 dark:border-stone-800 dark:bg-stone-900">

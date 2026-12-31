@@ -63,10 +63,13 @@ const ROOT_DIR = path.resolve(process.cwd());
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const ORDERS_FILE = resolveOrdersFilePath(IS_VERCEL ? os.tmpdir() : ROOT_DIR);
 const WAITLIST_FILE = path.resolve(path.dirname(ORDERS_FILE), 'drop-waitlist.json');
+const OWNER_AUTH_FILE = path.resolve(path.dirname(ORDERS_FILE), 'owner-auth.json');
 
 const RAZORPAY_KEY_ID = cleanEnvSecret(process.env.RAZORPAY_KEY_ID);
 const RAZORPAY_KEY_SECRET = cleanEnvSecret(process.env.RAZORPAY_KEY_SECRET);
 const RAZORPAY_WEBHOOK_SECRET = cleanEnvSecret(process.env.RAZORPAY_WEBHOOK_SECRET);
+const OWNER_ADMIN_EMAIL = cleanEnvSecret(process.env.OWNER_ADMIN_EMAIL).toLowerCase();
+const OWNER_ADMIN_PASSWORD = cleanEnvSecret(process.env.OWNER_ADMIN_PASSWORD);
 const RAZORPAY_CONFIG = inspectRazorpayConfig(
   RAZORPAY_KEY_ID,
   RAZORPAY_KEY_SECRET,
@@ -77,6 +80,12 @@ const IS_REMOTE_RAZORPAY =
   (RAZORPAY_CONFIG.mode === 'live' || RAZORPAY_CONFIG.mode === 'test');
 const SANDBOX_SIGNING_SECRET = crypto.randomBytes(32).toString('hex');
 const TOKEN_SECRET = RAZORPAY_KEY_SECRET || SANDBOX_SIGNING_SECRET;
+const OWNER_TOKEN_SECRET =
+  cleanEnvSecret(process.env.OWNER_SESSION_SECRET) ||
+  (OWNER_ADMIN_PASSWORD
+    ? crypto.createHash('sha256').update(`gitt-owner-session:${OWNER_ADMIN_PASSWORD}`).digest('hex')
+    : TOKEN_SECRET);
+const OWNER_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 
 const VALID_CHANNELS = new Set<RazorpayChannel>([
   'UPI',
@@ -118,6 +127,113 @@ interface DropWaitlistEntry {
   dropId: string;
   email: string;
   createdAt: string;
+}
+
+interface OwnerAuthRecord {
+  email: string;
+  salt: string;
+  hash: string;
+  claimedAt: string;
+}
+
+function loadOwnerAuth(): OwnerAuthRecord | null {
+  try {
+    if (!fs.existsSync(OWNER_AUTH_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(OWNER_AUTH_FILE, 'utf8')) as Partial<OwnerAuthRecord>;
+    if (
+      typeof parsed.email === 'string' &&
+      typeof parsed.salt === 'string' &&
+      typeof parsed.hash === 'string'
+    ) {
+      return parsed as OwnerAuthRecord;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveOwnerAuth(record: OwnerAuthRecord): void {
+  const dir = path.dirname(OWNER_AUTH_FILE);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tmpPath = `${OWNER_AUTH_FILE}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(record, null, 2), 'utf8');
+  fs.renameSync(tmpPath, OWNER_AUTH_FILE);
+}
+
+let ownerAuthRecord: OwnerAuthRecord | null = loadOwnerAuth();
+
+function safeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hashOwnerPassword(password: string, saltHex?: string): { salt: string; hash: string } {
+  const salt = saltHex || crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash: derived };
+}
+
+function createOwnerToken(email: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({ role: 'owner', email, exp: Date.now() + OWNER_TOKEN_TTL_MS }),
+    'utf8',
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', OWNER_TOKEN_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyOwnerToken(token: string | undefined): { email: string } | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = crypto
+    .createHmac('sha256', OWNER_TOKEN_SECRET)
+    .update(payload)
+    .digest('base64url');
+  if (!safeStringEqual(sig, expected)) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      role?: string;
+      email?: string;
+      exp?: number;
+    };
+    if (decoded.role !== 'owner' || !decoded.email || typeof decoded.exp !== 'number') {
+      return null;
+    }
+    if (decoded.exp < Date.now()) return null;
+    return { email: decoded.email };
+  } catch {
+    return null;
+  }
+}
+
+const adminAttemptLog = new Map<string, number[]>();
+function isAdminRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const recent = (adminAttemptLog.get(ip) ?? []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= 8) {
+    adminAttemptLog.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  adminAttemptLog.set(ip, recent);
+  return false;
+}
+
+function extractOwnerToken(req: Request): string | undefined {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return undefined;
+  return header.slice(7).trim();
 }
 
 function loadWaitlist(): DropWaitlistEntry[] {
@@ -380,7 +496,117 @@ export function createApiApp(): express.Express {
     res.json(RAZORPAY_CONFIG);
   });
 
-  app.get('/api/drops/waitlist-counts', (_req: Request, res: Response) => {
+  app.get('/api/admin/status', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      configured: Boolean(OWNER_ADMIN_PASSWORD),
+      claimed: Boolean(ownerAuthRecord),
+    });
+  });
+
+  app.get('/api/admin/session', (req: Request, res: Response) => {
+    const verified = verifyOwnerToken(extractOwnerToken(req));
+    res.json({
+      ok: true,
+      authenticated: Boolean(verified),
+      configured: Boolean(OWNER_ADMIN_PASSWORD),
+      claimed: Boolean(ownerAuthRecord),
+    });
+  });
+
+  app.post('/api/admin/claim', (req: Request, res: Response) => {
+    const ip = req.ip || 'unknown';
+    if (isAdminRateLimited(ip)) {
+      res.status(429).json({ error: 'Too many attempts. Please wait 15 minutes and try again.' });
+      return;
+    }
+    if (OWNER_ADMIN_PASSWORD || ownerAuthRecord) {
+      res.status(409).json({ error: 'Owner password is already configured. Please sign in.' });
+      return;
+    }
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Enter a valid owner email address.' });
+      return;
+    }
+    if (OWNER_ADMIN_EMAIL && !safeStringEqual(email, OWNER_ADMIN_EMAIL)) {
+      res.status(403).json({ error: 'Only the store owner email can claim access.' });
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Choose a password between 8 and 128 characters.' });
+      return;
+    }
+    const { salt, hash } = hashOwnerPassword(password);
+    const nextRecord: OwnerAuthRecord = {
+      email,
+      salt,
+      hash,
+      claimedAt: new Date().toISOString(),
+    };
+    try {
+      saveOwnerAuth(nextRecord);
+      ownerAuthRecord = nextRecord;
+    } catch {
+      res.status(500).json({ error: 'Could not store owner password on this server.' });
+      return;
+    }
+    const token = createOwnerToken(email);
+    res.status(201).json({ ok: true, token, email });
+  });
+
+  app.post('/api/admin/login', (req: Request, res: Response) => {
+    const ip = req.ip || 'unknown';
+    if (isAdminRateLimited(ip)) {
+      res.status(429).json({ error: 'Too many attempts. Please wait 15 minutes and try again.' });
+      return;
+    }
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!email || !password) {
+      res.status(400).json({ error: 'Enter both your owner email and password.' });
+      return;
+    }
+
+    // Configured env password always takes precedence over a claimed fallback hash.
+    if (OWNER_ADMIN_PASSWORD) {
+      const emailOk = !OWNER_ADMIN_EMAIL || safeStringEqual(email, OWNER_ADMIN_EMAIL);
+      const passOk = safeStringEqual(password, OWNER_ADMIN_PASSWORD);
+      if (!emailOk || !passOk) {
+        res.status(401).json({ error: 'Incorrect owner email or password.' });
+        return;
+      }
+      const token = createOwnerToken(email);
+      res.json({ ok: true, token, email });
+      return;
+    }
+
+    if (!ownerAuthRecord) {
+      res.status(503).json({
+        error: 'Set up your owner password first before signing in.',
+      });
+      return;
+    }
+
+    const emailOk = safeStringEqual(email, ownerAuthRecord.email);
+    const { hash } = hashOwnerPassword(password, ownerAuthRecord.salt);
+    const passOk = safeStringEqual(hash, ownerAuthRecord.hash);
+    if (!emailOk || !passOk) {
+      res.status(401).json({ error: 'Incorrect owner email or password.' });
+      return;
+    }
+
+    const token = createOwnerToken(ownerAuthRecord.email);
+    res.json({ ok: true, token, email: ownerAuthRecord.email });
+  });
+
+  app.get('/api/drops/waitlist-counts', (req: Request, res: Response) => {
+    const verified = verifyOwnerToken(extractOwnerToken(req));
+    if (!verified) {
+      res.status(401).json({ error: 'Owner authentication required.' });
+      return;
+    }
     const counts: Record<string, number> = {};
     for (const entry of waitlistStore) {
       counts[entry.dropId] = (counts[entry.dropId] ?? 0) + 1;
