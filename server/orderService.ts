@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getMonthlyRestockQuantity } from '../src/data/monthlyDrops.ts';
 import path from 'node:path';
 import { validateIndianPincodeForState } from '../src/data/indiaPincodes.ts';
 import { validatePhoneNumber } from '../src/data/countryDialCodes.ts';
@@ -830,4 +831,8 @@ export function verifySignedOrderToken<T = Record<string, unknown>>(
   } catch {
     return null;
   }
+}
+
+for (const variant of Object.values(SERVER_VARIANTS)) {
+  variant.inventoryQty += getMonthlyRestockQuantity(variant.handle, variant.size);
 }
