@@ -29,6 +29,7 @@ import {
   type RazorpayChannel,
 } from './server/orderService.ts';
 import { isSafeDropId } from './src/data/monthlyDrops.ts';
+import { sendOrderConfirmationWhatsApp } from './server/whatsapp.ts';
 
 interface StoredOrder {
   orderNumber: string;
@@ -55,6 +56,7 @@ interface StoredOrder {
   labStatus: string;
   labBatchCode?: string;
   labAcceptedAt?: string;
+  whatsappReceiptSentAt?: string;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -360,6 +362,9 @@ async function fetchRazorpayRemotePayment(
 }
 
 function sanitizeOrderForClient(order: StoredOrder) {
+  const shipping = { ...order.shipping };
+  delete shipping.whatsappPhone;
+  delete shipping.whatsappUpdates;
   return {
     orderNumber: order.orderNumber,
     createdAt: order.createdAt,
@@ -370,7 +375,7 @@ function sanitizeOrderForClient(order: StoredOrder) {
     discountAmount: order.discountAmount,
     total: order.total,
     taxIncluded: order.taxIncluded,
-    shipping: order.shipping,
+    shipping,
     billingAddress: order.billingAddress,
     status: order.status,
     paymentStatus: order.paymentStatus,
@@ -384,6 +389,52 @@ function sanitizeOrderForClient(order: StoredOrder) {
   };
 }
 
+function buildOrderMapUrl(order: StoredOrder): string {
+  const address = [
+    order.shipping.address,
+    order.shipping.apartment,
+    order.shipping.city,
+    order.shipping.state,
+    order.shipping.postalCode,
+    order.shipping.country ?? 'India',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
+
+async function sendOrderWhatsAppIfOptedIn(order: StoredOrder): Promise<StoredOrder> {
+  if (!order.shipping.whatsappUpdates || !order.shipping.whatsappPhone || order.whatsappReceiptSentAt) {
+    return order;
+  }
+
+  const address = [
+    order.shipping.address,
+    order.shipping.apartment,
+    order.shipping.city,
+    order.shipping.state,
+    order.shipping.postalCode,
+    order.shipping.country ?? 'India',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const result = await sendOrderConfirmationWhatsApp({
+    orderNumber: order.orderNumber,
+    customerName: order.shipping.fullName,
+    recipientPhone: order.shipping.whatsappPhone,
+    amount: `₹${order.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    paymentStatus: order.shipping.paymentMethod === 'razorpay' ? 'Paid' : 'Cash on delivery',
+    shippingAddress: address,
+    mapsUrl: buildOrderMapUrl(order),
+  });
+  if (!result.ok) {
+    console.warn(`WhatsApp order receipt was not sent for ${order.orderNumber}: ${result.reason}`);
+    return order;
+  }
+
+  return { ...order, whatsappReceiptSentAt: new Date().toISOString() };
+}
+
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -392,7 +443,7 @@ export function createApiApp(): express.Express {
   app.post(
     '/api/webhooks/razorpay',
     express.raw({ type: 'application/json', limit: '256kb' }),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       if (!RAZORPAY_WEBHOOK_SECRET) {
         res.status(503).json({ error: 'Webhook secret not configured.' });
         return;
@@ -441,7 +492,10 @@ export function createApiApp(): express.Express {
 
       const existing = ordersStore[idx];
       if (existing.paymentStatus === 'paid' && existing.status === 'Accepted') {
-        res.json({ ok: true, orderNumber: existing.orderNumber, duplicate: true });
+        const updated = await sendOrderWhatsAppIfOptedIn(existing);
+        ordersStore[idx] = updated;
+        saveOrders(ordersStore);
+        res.json({ ok: true, orderNumber: updated.orderNumber, duplicate: true });
         return;
       }
 
@@ -454,7 +508,7 @@ export function createApiApp(): express.Express {
       const paymentRef =
         typeof paymentEntity?.id === 'string' ? paymentEntity.id : existing.shipping.paymentRef;
       const acceptance = createBombayLabAcceptance(existing.orderNumber);
-      const updated: StoredOrder = {
+      let updated: StoredOrder = {
         ...existing,
         shipping: {
           ...existing.shipping,
@@ -466,6 +520,10 @@ export function createApiApp(): express.Express {
         paymentVerified: true,
         ...acceptance,
       };
+      ordersStore[idx] = updated;
+      saveOrders(ordersStore);
+
+      updated = await sendOrderWhatsAppIfOptedIn(updated);
       ordersStore[idx] = updated;
       saveOrders(ordersStore);
 
@@ -882,7 +940,10 @@ export function createApiApp(): express.Express {
 
     const order = ordersStore[idx];
     if (order.paymentStatus === 'paid' && order.status === 'Accepted') {
-      res.json({ ok: true, order: sanitizeOrderForClient(order) });
+      const updated = await sendOrderWhatsAppIfOptedIn(order);
+      ordersStore[idx] = updated;
+      saveOrders(ordersStore);
+      res.json({ ok: true, order: sanitizeOrderForClient(updated) });
       return;
     }
 
@@ -950,7 +1011,7 @@ export function createApiApp(): express.Express {
     }
 
     const acceptance = createBombayLabAcceptance(order.orderNumber);
-    const updated: StoredOrder = {
+    let updated: StoredOrder = {
       ...order,
       shipping: {
         ...order.shipping,
@@ -966,10 +1027,14 @@ export function createApiApp(): express.Express {
     ordersStore[idx] = updated;
     saveOrders(ordersStore);
 
+    updated = await sendOrderWhatsAppIfOptedIn(updated);
+    ordersStore[idx] = updated;
+    saveOrders(ordersStore);
+
     res.json({ ok: true, order: sanitizeOrderForClient(updated) });
   });
 
-  app.post('/api/orders/cod', (req: Request, res: Response) => {
+  app.post('/api/orders/cod', async (req: Request, res: Response) => {
     const totals = computeOrderTotals(req.body?.items, req.body?.discountCode);
     if (!totals.ok) {
       res.status(400).json({ error: totals.error });
@@ -990,7 +1055,7 @@ export function createApiApp(): express.Express {
 
     const orderNumber = nextOrderNumber();
     const acceptance = createBombayLabAcceptance(orderNumber);
-    const order: StoredOrder = {
+    let order: StoredOrder = {
       orderNumber,
       createdAt: formatIndianDate(),
       items: totals.items,
@@ -1012,6 +1077,10 @@ export function createApiApp(): express.Express {
     };
 
     ordersStore = [order, ...ordersStore];
+    saveOrders(ordersStore);
+
+    order = await sendOrderWhatsAppIfOptedIn(order);
+    ordersStore[0] = order;
     saveOrders(ordersStore);
 
     res.status(201).json({ ok: true, order: sanitizeOrderForClient(order) });
