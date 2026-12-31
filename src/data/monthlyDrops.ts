@@ -460,3 +460,20 @@ export function validateDropInput(
 export function isSafeDropId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9-]{2,64}$/.test(value);
 }
+
+
+/** Returns this month's released batch quantity for a product's 50 ml variant. */
+export function getMonthlyRestockQuantity(
+  productHandle: string,
+  size: string,
+  now: Date = new Date(),
+): number {
+  if (size !== '50 ml') return 0;
+  return reconcileMonthlyDropsForDate(buildDefaultMonthlyDrops(now), now).reduce(
+    (quantity, drop) =>
+      drop.status === 'fresh_stock' && drop.linkedProductHandle === productHandle
+        ? quantity + drop.allocation
+        : quantity,
+    0,
+  );
+}
