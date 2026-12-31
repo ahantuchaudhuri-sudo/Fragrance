@@ -195,7 +195,7 @@ function StoreShell() {
       }
     >
       {!isCheckout && <LiquidRetinaAtmosphere />}
-      <LiquidRetinaCursor />
+      {!isCheckout && <LiquidRetinaCursor />}
       {!isCheckout && <Navbar route={route} navigate={navigate} />}
       <main className="relative z-[2] flex-1">{pageView}</main>
       {!isCheckout && (

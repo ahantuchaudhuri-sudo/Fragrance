@@ -72,10 +72,7 @@ export default function MonthlyDropsSection({ navigate }: MonthlyDropsSectionPro
           {orderedDrops.map((drop) => {
             const isSubscribed = dropSubscriptions.includes(drop.id);
             const isOpen = notifyOpenId === drop.id;
-            const statusText =
-              drop.status === 'upcoming'
-                ? `Upcoming · ${drop.releaseLabel}`
-                : STATUS_LABEL[drop.status];
+            const statusText = STATUS_LABEL[drop.status];
 
             return (
               <article
@@ -95,9 +92,11 @@ export default function MonthlyDropsSection({ navigate }: MonthlyDropsSectionPro
                     } ${drop.status === 'sold_out' ? 'grayscale opacity-65' : ''}`}
                   />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
-                  <div className="absolute right-3.5 bottom-3.5 left-3.5 z-10 flex items-center justify-between text-[11px] font-medium tracking-[0.1em] text-stone-100">
-                    <span>{statusText}</span>
-                    <span className="tabular-nums text-[#e5cfa8]">{drop.batchCode}</span>
+                  <div className="absolute right-3.5 bottom-3.5 left-3.5 z-10 flex items-center justify-between gap-2 text-[11px] font-medium tracking-[0.08em] text-stone-100">
+                    <span className="truncate">{statusText}</span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums text-[#e5cfa8]">
+                      {drop.batchCode}
+                    </span>
                   </div>
                 </div>
 
