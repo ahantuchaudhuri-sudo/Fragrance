@@ -95,9 +95,10 @@ export default function MonthlyStockManager() {
             Monthly Stock &amp; Upcoming Drops
           </h2>
           <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-            Add new monthly batches or upcoming launches here. Changes preview instantly on the home
-            page; copy or download the JSON to update <code>src/data/monthlyDrops.ts</code> on
-            GitHub/Vercel for every visitor.
+            Auto-updates every month: old months&apos; stock is removed automatically, new
+            current-month stock goes live as Fresh Stock, and the next two months queue without
+            manual edits. Add custom releases below, or export JSON for{' '}
+            <code>src/data/monthlyDrops.ts</code> on GitHub/Vercel.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Bell, Calendar, Check, ChevronRight } from 'lucide-react';
 import { formatPrice } from '@/src/data/catalog';
-import { sortMonthlyDrops, type MonthlyDrop } from '@/src/data/monthlyDrops';
+import { selectFeaturedMonthlyDrops, type MonthlyDrop } from '@/src/data/monthlyDrops';
 import { useStore } from '@/src/context/StoreContext';
 import ResilientImage from '@/src/components/ResilientImage';
 import type { RouteView } from '@/src/types/store';
@@ -23,7 +23,7 @@ export default function MonthlyDropsSection({ navigate }: MonthlyDropsSectionPro
   const [notifyError, setNotifyError] = useState('');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
-  const orderedDrops = sortMonthlyDrops(monthlyDrops).slice(0, 4);
+  const orderedDrops = selectFeaturedMonthlyDrops(monthlyDrops, 4);
 
   const handleNotifySubmit = async (e: FormEvent, dropId: string) => {
     e.preventDefault();

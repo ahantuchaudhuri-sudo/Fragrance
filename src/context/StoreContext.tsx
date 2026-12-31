@@ -9,8 +9,9 @@ import {
 } from 'react';
 import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE } from '@/src/data/catalog';
 import {
-  DEFAULT_MONTHLY_DROPS,
+  buildDefaultMonthlyDrops,
   formatMonthLabel,
+  reconcileMonthlyDropsForDate,
   type DropStatus,
   type MonthlyDrop,
 } from '@/src/data/monthlyDrops';
@@ -110,7 +111,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const [monthlyDrops, setMonthlyDrops] = useState<MonthlyDrop[]>(() => {
     const saved = readJson<MonthlyDrop[] | null>(MONTHLY_DROPS_KEY, null);
-    return Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_MONTHLY_DROPS;
+    const seed = Array.isArray(saved) && saved.length > 0 ? saved : buildDefaultMonthlyDrops();
+    return reconcileMonthlyDropsForDate(seed);
   });
   const [dropSubscriptions, setDropSubscriptions] = useState<string[]>(() => {
     const saved = readJson<string[] | null>(DROP_SUBS_KEY, null);
@@ -146,6 +148,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // ignore storage errors
     }
   }, [monthlyDrops]);
+
+  useEffect(() => {
+    const checkRollover = () => {
+      setMonthlyDrops((prev) => {
+        const next = reconcileMonthlyDropsForDate(prev);
+        return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+      });
+    };
+    const interval = window.setInterval(checkRollover, 60 * 60 * 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkRollover();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -311,7 +331,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const resetMonthlyDrops = useCallback(() => {
-    setMonthlyDrops(DEFAULT_MONTHLY_DROPS);
+    setMonthlyDrops(reconcileMonthlyDropsForDate(buildDefaultMonthlyDrops()));
     showToast('Restored default monthly schedule.');
   }, [showToast]);
 
