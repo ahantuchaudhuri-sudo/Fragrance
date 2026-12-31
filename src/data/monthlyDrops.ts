@@ -270,7 +270,7 @@ export function reconcileMonthlyDropsForDate(
       if (drop.status === 'upcoming' && drop.releaseMonth === currentMonth && isRestockMonth) {
         return {
           ...drop,
-          status: 'fresh_stock', && (absoluteMonthIndex(thisMonth) - absoluteMonthIndex('2026-12')) % 2 === 0 ? 'fresh_stock' : 'upcoming',
+          status: 'fresh_stock',
           releaseLabel: currentLabel,
           subtitle: GENERIC_UPCOMING_SUBTITLES.has(drop.subtitle)
             ? 'Fresh Monthly Batch'
