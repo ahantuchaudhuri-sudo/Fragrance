@@ -77,8 +77,8 @@ export default function MonthlyStockManager() {
             Monthly Stock &amp; Upcoming Drops
           </h2>
           <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-            Runs automatically every month indefinitely: previous months&apos; stock is cleared,
-            new current-month batches launch as Fresh Stock, and the next two months queue without
+            A new bottle launches each month; last month&apos;s drop is cleared,
+            the new month becomes Fresh Stock, and the next month is queued without
             manual edits.
           </p>
         </div>
