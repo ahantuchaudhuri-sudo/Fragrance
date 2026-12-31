@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { APIProvider } from '@vis.gl/react-google-maps';
 import { StoreProvider, useStore } from '@/src/context/StoreContext';
+import { GOOGLE_MAPS_API_KEY, MAPS_QUOTA_EXCEEDED_EVENT } from '@/src/utils/googleMaps';
 import Navbar from '@/src/components/Navbar';
 import Footer from '@/src/components/Footer';
 import CartDrawer from '@/src/components/CartDrawer';
@@ -210,10 +212,49 @@ function StoreShell() {
   );
 }
 
-export default function App() {
+function MapsQuotaBanner({ visible }: { visible: boolean }) {
+  if (!visible) return null;
   return (
+    <div className="sticky top-0 z-50 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs text-amber-900 shadow-sm md:text-sm">
+      <span>
+        Google Maps Platform quota reached. If you are the app owner, visit{' '}
+        <a
+          href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-amber-950 underline hover:text-amber-800"
+        >
+          maps developer site
+        </a>{' '}
+        for instructions to update your account.
+      </span>
+    </div>
+  );
+}
+
+export default function App() {
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener(MAPS_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
+    return () => window.removeEventListener(MAPS_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
+  }, []);
+
+  const content = (
     <StoreProvider>
+      <MapsQuotaBanner visible={mapsQuotaExceeded} />
       <StoreShell />
     </StoreProvider>
+  );
+
+  if (!GOOGLE_MAPS_API_KEY) {
+    return content;
+  }
+
+  return (
+    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} language="en" region="IN">
+      {content}
+    </APIProvider>
   );
 }

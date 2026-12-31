@@ -1,7 +1,6 @@
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import {
   COLLECTIONS,
-  CREATOR_NAME,
   PRODUCTS,
   getBlackEditionProduct,
 } from '@/src/data/catalog';
@@ -65,8 +64,7 @@ export default function HomePage({ navigate }: HomePageProps) {
               Scent is the gateway to memory.
             </h1>
             <p className="max-w-md text-base leading-relaxed text-stone-300">
-              Rare ingredients. Timeless compositions by {CREATOR_NAME}. Curated for those who
-              refuse the ordinary.
+              Rare ingredients. Timeless compositions. Curated for those who refuse the ordinary.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-3">

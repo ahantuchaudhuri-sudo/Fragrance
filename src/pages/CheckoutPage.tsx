@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Banknote, Check, ChevronDown, ShieldCheck, Tag } from 'lucide-react';
-import { BRAND_NAME, CREATOR_NAME, formatPrice } from '@/src/data/catalog';
+import { BRAND_NAME, formatPrice } from '@/src/data/catalog';
 import {
   INDIAN_STATES,
   inferStateFromPincode,
@@ -468,7 +468,7 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       amount: session.amountPaise,
       currency: session.currency,
       name: session.labName,
-      description: `${BRAND_NAME} by ${CREATOR_NAME} · Order ${session.orderNumber}`,
+      description: `${BRAND_NAME} · Order ${session.orderNumber}`,
       order_id: session.razorpayOrderId,
       prefill: {
         name: fullName,

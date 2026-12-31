@@ -21,6 +21,7 @@ export default function PolicyModal() {
         'We collect only the contact and delivery information required to fulfill your order and provide receipt updates.',
         'Saved checkout preferences stay locally in your browser unless you clear your browser storage.',
         'Payment credentials are processed securely through encrypted checkout gateways and never stored on our servers.',
+        'When address autocomplete is active at checkout, location queries are handled under the Google Privacy Policy (https://policies.google.com/privacy?utm_campaign=gmp_mcp_codeassist_v1_aistudio).',
       ],
     },
     terms: {
@@ -29,6 +30,7 @@ export default function PolicyModal() {
         'All prices are listed in Indian Rupees (INR) and are inclusive of 18% GST.',
         'Promotional codes apply before final shipping calculation and are verified server-side at checkout.',
         'Cash on Delivery (COD) orders are confirmed immediately; prepaid orders require signature verification before laboratory dispatch.',
+        'This storefront integrates Google Maps Platform features for optional address lookup; use of those features is subject to the Google Maps/Google Earth Additional Terms of Service (https://maps.google.com/help/terms_maps/?utm_campaign=gmp_mcp_codeassist_v1_aistudio).',
       ],
     },
   }[policyOpen];

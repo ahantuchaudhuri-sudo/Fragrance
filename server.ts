@@ -304,7 +304,7 @@ async function createRazorpayRemoteOrder(
         notes: {
           order_number: receipt,
           lab: BOMBAY_LAB_NAME,
-          store: 'ĞÌŤŤ by Ahantu Chaudhuri',
+          store: 'ĞÌŤŤ',
           ...(meta?.customerName ? { customer: meta.customerName.slice(0, 100) } : {}),
           ...(meta?.city ? { city: meta.city.slice(0, 60) } : {}),
           ...(meta?.state ? { state: meta.state.slice(0, 60) } : {}),

@@ -1,8 +1,8 @@
 import type { Collection, Product, ProductVariant } from '@/src/types/store';
 
 export const BRAND_NAME = 'ĞÌŤŤ';
-export const CREATOR_NAME = 'Ahantu Chaudhuri';
 export const LAB_NAME = 'The Bombay Lab';
+export const CREATOR_NAME = LAB_NAME;
 export const FREE_SHIPPING_THRESHOLD = 2999;
 export const STANDARD_SHIPPING_FEE = 149;
 

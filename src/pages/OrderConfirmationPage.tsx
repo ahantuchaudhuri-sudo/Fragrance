@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Printer } from 'lucide-react';
-import { BRAND_NAME, CREATOR_NAME, formatPrice } from '@/src/data/catalog';
+import { BRAND_NAME, formatPrice } from '@/src/data/catalog';
 import { useStore } from '@/src/context/StoreContext';
 import type { Order, RouteView } from '@/src/types/store';
 
@@ -100,7 +100,7 @@ export default function OrderConfirmationPage({
           Thank you, {order.shipping.fullName}.
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-300">
-          Your {BRAND_NAME} order crafted by {CREATOR_NAME} has been verified and accepted by{' '}
+          Your {BRAND_NAME} order has been verified and accepted by{' '}
           <span className="font-medium text-stone-900 dark:text-stone-100">{labName}</span>. A
           complimentary 2 ml trial vial will be tucked inside your parcel.
         </p>
