@@ -413,6 +413,8 @@ export interface NormalizedShipping {
   fullName: string;
   email: string;
   phone: string;
+  whatsappPhone?: string;
+  whatsappUpdates?: boolean;
   address: string;
   apartment?: string;
   city: string;
@@ -587,6 +589,8 @@ export function validateShippingInput(
   const fullName = cleanText(src.fullName, 120);
   const email = cleanText(src.email, 160).toLowerCase();
   const phone = cleanText(src.phone, 24);
+  const whatsappPhone = cleanText(src.whatsappPhone, 24);
+  const whatsappUpdates = src.whatsappUpdates === true;
   const address = cleanText(src.address, 260);
   const apartment = cleanText(src.apartment, 140);
   const city = cleanText(src.city, 80);
@@ -609,6 +613,12 @@ export function validateShippingInput(
       return { ok: false, error: phoneCheck.error };
     }
   }
+  if (whatsappUpdates) {
+    const whatsappCheck = validatePhoneNumber(whatsappPhone);
+    if (!whatsappCheck.ok) {
+      return { ok: false, error: 'Enter a valid WhatsApp number or turn off WhatsApp updates.' };
+    }
+  }
   if (address.length < 1) return { ok: false, error: 'Enter your street address.' };
   if (city.length < 2 || state.length < 2) {
     return { ok: false, error: 'Enter both city and state.' };
@@ -625,6 +635,7 @@ export function validateShippingInput(
       fullName,
       email,
       phone,
+      ...(whatsappUpdates ? { whatsappPhone, whatsappUpdates: true } : { whatsappUpdates: false }),
       address,
       ...(apartment ? { apartment } : {}),
       city,
