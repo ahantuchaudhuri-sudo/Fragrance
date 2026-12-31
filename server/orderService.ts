@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { validateIndianPincodeForState } from '../src/data/indiaPincodes.ts';
+import { validatePhoneNumber } from '../src/data/countryDialCodes.ts';
 
 export const BOMBAY_LAB_NAME = 'The Bombay Lab';
 export const FREE_SHIPPING_THRESHOLD = 2999;
@@ -601,8 +602,11 @@ export function validateShippingInput(
   if (hasEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: 'Enter a valid email address.' };
   }
-  if (hasPhone && phone.replace(/\D/g, '').length < 8) {
-    return { ok: false, error: 'Enter a valid mobile phone number.' };
+  if (hasPhone) {
+    const phoneCheck = validatePhoneNumber(phone);
+    if (!phoneCheck.ok) {
+      return { ok: false, error: phoneCheck.error };
+    }
   }
   if (address.length < 1) return { ok: false, error: 'Enter your street address.' };
   if (city.length < 2 || state.length < 2) {

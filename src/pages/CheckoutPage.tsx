@@ -13,6 +13,7 @@ import {
   applyCountryDialCode,
   detectCountryFromDialPrefix,
   isLikelyPhoneInput,
+  validatePhoneNumber,
 } from '@/src/data/countryDialCodes';
 import { useStore } from '@/src/context/StoreContext';
 import ResilientImage from '@/src/components/ResilientImage';
@@ -580,8 +581,9 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       return;
     }
     if (isPhoneContact) {
-      if (derivedPhone.replace(/\D/g, '').length < 8) {
-        setError('Enter a valid mobile phone number.');
+      const phoneCheck = validatePhoneNumber(derivedPhone, selectedCountry);
+      if (!phoneCheck.ok) {
+        setError(phoneCheck.error);
         return;
       }
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedContact)) {

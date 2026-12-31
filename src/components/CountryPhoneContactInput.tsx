@@ -1,8 +1,12 @@
 import { ChevronDown } from 'lucide-react';
 import {
   COUNTRY_DIAL_CODES,
-  type CountryDialCode,
+  MAX_PHONE_DIGITS,
+  clampPhoneContactInput,
+  detectCountryFromLeadingDigits,
+  extractLocalPhoneDigits,
   isLikelyPhoneInput,
+  type CountryDialCode,
 } from '@/src/data/countryDialCodes';
 
 interface CountryPhoneContactInputProps {
@@ -23,6 +27,12 @@ export default function CountryPhoneContactInput({
   onOpenTerms,
 }: CountryPhoneContactInputProps) {
   const showDialPicker = isLikelyPhoneInput(value);
+  const localDigits = showDialPicker ? extractLocalPhoneDigits(value) : '';
+  const showIndiaPrefixWarning =
+    showDialPicker &&
+    selectedCountry.iso === 'IN' &&
+    localDigits.length > 0 &&
+    !/^[6-9]/.test(localDigits);
 
   return (
     <div>
@@ -52,11 +62,33 @@ export default function CountryPhoneContactInput({
           value={value}
           required
           aria-label="Email or mobile phone number"
-          onChange={(e) => onChangeValue(e.target.value)}
+          onChange={(e) => {
+            const clamped = clampPhoneContactInput(e.target.value);
+            const detected = detectCountryFromLeadingDigits(clamped);
+            if (detected && detected.iso !== selectedCountry.iso) {
+              onSelectCountry(detected);
+            }
+            onChangeValue(clamped);
+          }}
           placeholder="Email or mobile phone number"
           className="min-h-[48px] w-full bg-white px-3.5 text-[14px] text-[#111827] placeholder:text-[#6b7280] focus:outline-none"
         />
+        {showDialPicker && (
+          <span
+            aria-hidden="true"
+            className="flex shrink-0 items-center pr-3 text-[11px] font-medium text-[#6b7280] tabular-nums"
+          >
+            {localDigits.length}/{MAX_PHONE_DIGITS}
+          </span>
+        )}
       </div>
+
+      {showIndiaPrefixWarning && (
+        <p role="alert" className="mt-1.5 text-[12px] font-medium text-amber-200">
+          Indian mobile numbers must start with 6, 7, 8, or 9 (10 digits, e.g., +91 98765 43210).
+        </p>
+      )}
+
       <p className="mt-2 text-[11.5px] leading-relaxed text-white/65">
         Order receipts and dispatch updates are sent here. View our{' '}
         <button type="button" onClick={onOpenPrivacy} className="underline hover:text-white">
