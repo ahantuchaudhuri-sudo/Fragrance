@@ -1,0 +1,348 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --lr-px: 50vw;
+  --lr-py: 30vh;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  button.no-print,
+  .print\:hidden,
+  [data-retina-cursor='true'],
+  [data-retina-wake='true'],
+  .liquid-retina-dot,
+  .liquid-retina-ripples,
+  [data-testid='liquid-atmosphere-canvas'] {
+    display: none !important;
+  }
+}
+
+/* ===========================
+   Liquid Retina VFX System
+   =========================== */
+
+/* Subtle animated prismatic aurora for dark editorial hero */
+@keyframes liquid-aurora-drift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.55;
+  }
+}
+
+.liquid-hero-aurora {
+  background:
+    radial-gradient(60% 55% at 72% 38%, rgba(212, 179, 128, 0.2), transparent 68%),
+    radial-gradient(48% 48% at 24% 26%, rgba(168, 162, 158, 0.16), transparent 64%),
+    radial-gradient(45% 40% at 52% 84%, rgba(62, 82, 78, 0.24), transparent 70%);
+  animation: liquid-aurora-drift 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.liquid-glass-surface {
+  backdrop-filter: blur(20px) saturate(1.45);
+  -webkit-backdrop-filter: blur(20px) saturate(1.45);
+}
+
+/* Primary velocity-reactive optical glass droplet */
+.liquid-retina-ring {
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+  border: 1px solid rgba(28, 25, 23, 0.28);
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.04) 62%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(138, 109, 70, 0.05));
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.65),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.08),
+    0 10px 26px rgba(0, 0, 0, 0.12);
+  transition:
+    width 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease,
+    border-color 200ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
+  will-change: transform, width, height;
+}
+
+.dark .liquid-retina-ring {
+  border-color: rgba(229, 207, 168, 0.48);
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.18), rgba(212, 179, 128, 0.04) 65%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(212, 179, 128, 0.03));
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.32),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.25),
+    0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.liquid-retina-ring[data-mode='interactive'] {
+  border-color: rgba(138, 109, 70, 0.78);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.75),
+    0 0 0 1px rgba(212, 179, 128, 0.18),
+    0 12px 30px rgba(138, 109, 70, 0.22);
+}
+
+.dark .liquid-retina-ring[data-mode='interactive'] {
+  border-color: rgba(229, 207, 168, 0.92);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.42),
+    0 0 22px rgba(212, 179, 128, 0.24),
+    0 12px 32px rgba(0, 0, 0, 0.52);
+}
+
+.liquid-retina-ring[data-mode='retina'] {
+  border-color: rgba(255, 255, 255, 0.78);
+  background:
+    radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.02) 60%),
+    conic-gradient(
+      from 45deg,
+      rgba(255, 255, 255, 0.12),
+      rgba(212, 179, 128, 0.14),
+      rgba(165, 210, 224, 0.1),
+      rgba(255, 255, 255, 0.12)
+    );
+  backdrop-filter: blur(1.5px) saturate(1.28) brightness(1.08) contrast(1.05);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.28) brightness(1.08) contrast(1.05);
+  box-shadow:
+    inset 0 1.5px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.2),
+    0 0 0 1px rgba(212, 179, 128, 0.22),
+    0 18px 46px rgba(0, 0, 0, 0.34);
+}
+
+.liquid-retina-label {
+  color: #1c1917;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.85);
+}
+
+.dark .liquid-retina-label {
+  color: #fafaf9;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+}
+
+/* Secondary lagging caustic halo */
+.liquid-retina-wake {
+  width: 50px;
+  height: 50px;
+  margin-left: -25px;
+  margin-top: -25px;
+  background: radial-gradient(
+    circle,
+    rgba(212, 179, 128, 0.16) 0%,
+    rgba(255, 255, 255, 0.06) 46%,
+    transparent 74%
+  );
+  transition:
+    width 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 240ms ease;
+  will-change: transform, width, height;
+}
+
+.dark .liquid-retina-wake {
+  background: radial-gradient(
+    circle,
+    rgba(229, 207, 168, 0.2) 0%,
+    rgba(165, 210, 224, 0.06) 50%,
+    transparent 76%
+  );
+}
+
+.liquid-retina-dot {
+  background-color: #8a6d46;
+  box-shadow: 0 0 8px rgba(138, 109, 70, 0.45);
+  transition: opacity 140ms ease;
+  will-change: transform;
+}
+
+.dark .liquid-retina-dot {
+  background-color: #e5cfa8;
+  box-shadow: 0 0 10px rgba(229, 207, 168, 0.65);
+}
+
+/* Click ripple burst */
+@keyframes liquid-ripple-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+.liquid-retina-ripple {
+  position: fixed;
+  width: 58px;
+  height: 58px;
+  border-radius: 9999px;
+  border: 1.25px solid rgba(138, 109, 70, 0.55);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 68%);
+  animation: liquid-ripple-expand 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.dark .liquid-retina-ripple {
+  border-color: rgba(229, 207, 168, 0.68);
+  background: radial-gradient(circle, rgba(229, 207, 168, 0.16), transparent 68%);
+}
+
+/* Interactive media containers with cursor-tracked specular sheen + subtle 3D optical tilt */
+@layer components {
+  [data-retina-media='true'] {
+    --mx: 50%;
+    --my: 50%;
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    transform: perspective(1000px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    transform-style: preserve-3d;
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 320ms ease;
+    will-change: transform;
+  }
+
+  [data-retina-media='true'][data-retina-active='true'] {
+    transition: transform 90ms linear, box-shadow 320ms ease;
+  }
+
+  [data-retina-media='true'] img {
+    image-rendering: -webkit-optimize-contrast;
+  }
+
+  [data-retina-media='true']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    opacity: 0;
+    transition: opacity 280ms ease;
+  }
+
+  [data-retina-media='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(
+      280px circle at var(--mx) var(--my),
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(229, 207, 168, 0.1) 28%,
+      rgba(255, 255, 255, 0) 64%
+    );
+    opacity: 0;
+    transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    mix-blend-mode: screen;
+  }
+
+  [data-retina-media='true']:hover::before,
+  [data-retina-media='true']:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Disable sheen & tilt when Liquid VFX is turned off */
+html[data-liquid-vfx='off'] [data-retina-media='true'] {
+  transform: none !important;
+}
+
+html[data-liquid-vfx='off'] [data-retina-media='true']::before,
+html[data-liquid-vfx='off'] [data-retina-media='true']::after,
+html[data-liquid-vfx='off'] .liquid-hero-aurora {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+/* Quiet shimmering edge highlight for frosted hero CTAs */
+@keyframes liquid-sheen-slide {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.liquid-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.liquid-btn-sheen:hover::after {
+  animation: liquid-sheen-slide 720ms cubic-bezier(0.16, 1, 0.3, 1);
+}

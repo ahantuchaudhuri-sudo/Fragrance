@@ -1,0 +1,6 @@
+{
+  "name": "ĞÌŤŤ — Fine Fragrances",
+  "description": "Small-batch Eau de Parfum storefront crafted with Indian botanicals, pan-India PIN validation, address lookup, promo codes, Razorpay checkout, and The Bombay Lab fulfillment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
