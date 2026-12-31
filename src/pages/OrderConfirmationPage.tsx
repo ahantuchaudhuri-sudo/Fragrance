@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Printer } from 'lucide-react';
+import { CheckCircle2, ExternalLink, MapPin, Printer } from 'lucide-react';
 import { BRAND_NAME, formatPrice } from '@/src/data/catalog';
+import { GOOGLE_MAPS_API_KEY } from '@/src/utils/googleMaps';
 import { useStore } from '@/src/context/StoreContext';
 import type { Order, RouteView } from '@/src/types/store';
 
@@ -73,6 +74,20 @@ export default function OrderConfirmationPage({
 
   const labName = order.labName ?? 'The Bombay Lab';
   const labStatus = order.labStatus ?? `Accepted by ${labName}`;
+  const shippingAddress = [
+    order.shipping.address,
+    order.shipping.apartment,
+    order.shipping.city,
+    order.shipping.state,
+    order.shipping.postalCode,
+    order.shipping.country ?? 'India',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const googleMapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shippingAddress)}`;
+  const googleMapsEmbedUrl = GOOGLE_MAPS_API_KEY
+    ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}&q=${encodeURIComponent(shippingAddress)}`
+    : null;
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-16 lg:py-24">
@@ -147,6 +162,54 @@ export default function OrderConfirmationPage({
             )}
           </div>
         </div>
+
+        <section className="mt-8 overflow-hidden rounded-lg border border-stone-200 dark:border-stone-700">
+          <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-4 py-3 dark:border-stone-700">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                Shipping address
+              </p>
+              <p className="mt-1 text-sm font-medium text-stone-900 dark:text-stone-100">
+                {order.shipping.city}, {order.shipping.state}
+              </p>
+            </div>
+            <a
+              href={googleMapsSearchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:border-[#8a6d46] hover:text-[#8a6d46] dark:border-stone-700 dark:text-stone-200 dark:hover:border-[#d4b380] dark:hover:text-[#d4b380]"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              <span>Open map</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+          {googleMapsEmbedUrl ? (
+            <iframe
+              title={`Google Maps location for ${order.shipping.city}, ${order.shipping.state}`}
+              src={googleMapsEmbedUrl}
+              width="100%"
+              height="240"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+              className="block border-0 bg-stone-100 dark:bg-stone-800"
+            />
+          ) : (
+            <a
+              href={googleMapsSearchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-40 flex-col items-center justify-center gap-2 bg-stone-100 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+            >
+              <MapPin className="h-6 w-6 text-[#8a6d46] dark:text-[#d4b380]" />
+              <span>View the shipping location in Google Maps</span>
+            </a>
+          )}
+          <p className="px-4 py-3 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+            {shippingAddress}
+          </p>
+        </section>
 
         <div className="mt-8 grid grid-cols-1 gap-6 border-t border-stone-200 pt-6 text-xs text-stone-600 sm:grid-cols-2 dark:border-stone-800 dark:text-stone-400">
           <div>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Banknote, Check, ChevronDown, ShieldCheck, Tag } from 'lucide-react';
+import { Banknote, Check, ChevronDown, ExternalLink, MapPin, ShieldCheck, Tag } from 'lucide-react';
 import { BRAND_NAME, formatPrice } from '@/src/data/catalog';
 import {
   INDIAN_STATES,
@@ -9,6 +9,7 @@ import {
 import {
   COUNTRY_DIAL_CODES,
   DEFAULT_INDIA_DIAL,
+  clampPhoneContactInput,
   type CountryDialCode,
   applyCountryDialCode,
   detectCountryFromDialPrefix,
@@ -244,6 +245,9 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
 
   const [contact, setContact] = useState(saved.contact ?? currentUser?.email ?? '');
   const [selectedCountry, setSelectedCountry] = useState<CountryDialCode>(initialCountry);
+  const [whatsappUpdates, setWhatsappUpdates] = useState(false);
+  const [whatsappContact, setWhatsappContact] = useState('');
+  const [whatsappCountry, setWhatsappCountry] = useState<CountryDialCode>(initialCountry);
   const [firstName, setFirstName] = useState(
     saved.firstName ?? initialParts.slice(0, -1).join(' '),
   );
@@ -375,6 +379,11 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       : applyCountryDialCode(contact, selectedCountry)
     : '';
   const derivedEmail = isPhoneContact ? '' : contact.trim();
+  const derivedWhatsAppPhone = whatsappContact.trim()
+    ? detectCountryFromDialPrefix(whatsappContact)
+      ? whatsappContact.trim()
+      : applyCountryDialCode(whatsappContact, whatsappCountry)
+    : '';
 
   const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
   const billingFullName = [billingFirstName.trim(), billingLastName.trim()]
@@ -427,6 +436,8 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       fullName: fullName || lastName.trim() || firstName.trim(),
       email: derivedEmail,
       phone: derivedPhone,
+      whatsappPhone: whatsappUpdates ? derivedWhatsAppPhone : '',
+      whatsappUpdates,
       address: address.trim(),
       apartment: apartment.trim(),
       city: city.trim(),
@@ -591,6 +602,18 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       return;
     }
 
+    if (whatsappUpdates) {
+      if (!whatsappContact.trim()) {
+        setError('Enter a WhatsApp number or turn off WhatsApp order updates.');
+        return;
+      }
+      const whatsappCheck = validatePhoneNumber(derivedWhatsAppPhone, whatsappCountry);
+      if (!whatsappCheck.ok) {
+        setError(`WhatsApp: ${whatsappCheck.error}`);
+        return;
+      }
+    }
+
     if (fullName.length < 2) {
       setError('Please enter your name for delivery.');
       return;
@@ -730,6 +753,58 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
                 onOpenPrivacy={() => openPolicy('privacy')}
                 onOpenTerms={() => openPolicy('terms')}
               />
+              <div className="mt-4 rounded-lg border border-white/15 bg-white/5 p-3.5">
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-white/95">
+                  <input
+                    type="checkbox"
+                    checked={whatsappUpdates}
+                    onChange={(event) => setWhatsappUpdates(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-white"
+                  />
+                  <span>Send my order confirmation on WhatsApp</span>
+                </label>
+                {whatsappUpdates && (
+                  <div className="mt-3">
+                    <label
+                      htmlFor="checkout-whatsapp-number"
+                      className="mb-1.5 block text-[12px] text-white/75"
+                    >
+                      WhatsApp number
+                    </label>
+                    <div className="flex overflow-hidden rounded-lg bg-white ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-white/80">
+                      <select
+                        aria-label="WhatsApp country dial code"
+                        value={whatsappCountry.iso}
+                        onChange={(event) => {
+                          const match = COUNTRY_DIAL_CODES.find((country) => country.iso === event.target.value);
+                          if (match) setWhatsappCountry(match);
+                        }}
+                        className="shrink-0 border-r border-stone-200 bg-stone-50 px-2.5 text-[13px] text-[#111827] focus:outline-none"
+                      >
+                        {COUNTRY_DIAL_CODES.map((country) => (
+                          <option key={country.iso} value={country.iso}>
+                            {country.flag} {country.dial}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        id="checkout-whatsapp-number"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        required
+                        value={whatsappContact}
+                        onChange={(event) => setWhatsappContact(clampPhoneContactInput(event.target.value))}
+                        placeholder="Mobile number"
+                        className="min-h-[48px] w-full bg-white px-3.5 text-[14px] text-[#111827] placeholder:text-[#6b7280] focus:outline-none"
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] leading-relaxed text-white/65">
+                      We&apos;ll send the order receipt to this number after your order is accepted.
+                    </p>
+                  </div>
+                )}
+              </div>
             </section>
 
             <section>
@@ -793,6 +868,22 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
                     setError('');
                   }}
                 />
+                {(address.trim() || city.trim() || stateName.trim() || postalCode.trim()) && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      [address.trim(), apartment.trim(), city.trim(), stateName.trim(), postalCode.trim(), 'India']
+                        .filter(Boolean)
+                        .join(', '),
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="-mt-1 inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-white/85 underline decoration-white/40 underline-offset-4 transition-colors hover:text-white"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    See this address on Google Maps
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
 
                 <input
                   type="text"
