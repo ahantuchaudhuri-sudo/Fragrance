@@ -1,4 +1,5 @@
 import type { Collection, Product, ProductVariant } from '@/src/types/store';
+import { getMonthlyRestockQuantity } from '@/src/data/monthlyDrops';
 
 export const BRAND_NAME = 'ĞÌŤŤ';
 export const LAB_NAME = 'The Bombay Lab';
@@ -364,4 +365,10 @@ export function getClassicProducts(): Product[] {
 
 export function getBlackEditionProduct(): Product | undefined {
   return PRODUCTS.find((p) => p.edition === 'black');
+}
+
+for (const product of PRODUCTS) {
+  for (const variant of product.variants) {
+    variant.inventoryQty += getMonthlyRestockQuantity(product.handle, variant.size);
+  }
 }
