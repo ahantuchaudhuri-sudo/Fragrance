@@ -90,6 +90,8 @@ export interface ShippingDetails {
   fullName: string;
   email: string;
   phone: string;
+  whatsappPhone?: string;
+  whatsappUpdates?: boolean;
   address: string;
   apartment?: string;
   city: string;
