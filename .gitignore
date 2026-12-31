@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+data/
+public/assets/aistudio/
+.playwright-cli/
+.gmp_cache/
+gitt-fragrances.zip
