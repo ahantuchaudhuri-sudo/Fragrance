@@ -96,26 +96,77 @@ function formatInrExact(amount: number): string {
   })}`;
 }
 
-function loadRazorpayScript(): Promise<boolean> {
+function loadRazorpayScript(retryAttempt = 0): Promise<boolean> {
   return new Promise((resolve) => {
     if (window.Razorpay) {
       resolve(true);
       return;
     }
-    const existing = document.querySelector('script[data-razorpay-checkout="true"]');
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-razorpay-checkout="true"]',
+    );
     if (existing) {
-      existing.addEventListener('load', () => resolve(true));
-      existing.addEventListener('error', () => resolve(false));
-      return;
+      if (existing.dataset.loadFailed === 'true') {
+        existing.remove();
+      } else {
+        existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+        existing.addEventListener(
+          'error',
+          () => {
+            existing.dataset.loadFailed = 'true';
+            resolve(retryAttempt === 0 ? loadRazorpayScript(1) : false);
+          },
+          { once: true },
+        );
+        return;
+      }
     }
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
     script.setAttribute('data-razorpay-checkout', 'true');
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => {
+      script.dataset.loadFailed = 'true';
+      resolve(retryAttempt === 0 ? loadRazorpayScript(1) : false);
+    };
     document.body.appendChild(script);
   });
+}
+
+async function fetchJsonWithRetry<T>(
+  url: string,
+  init?: RequestInit,
+  retries = 1,
+): Promise<{ ok: boolean; status: number; data: T | null }> {
+  let lastStatus = 0;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      lastStatus = res.status;
+      const text = await res.text();
+      let parsed: T | null = null;
+      if (text) {
+        try {
+          parsed = JSON.parse(text) as T;
+        } catch {
+          parsed = null;
+        }
+      }
+      // Retry transient gateway/cold-start failures automatically so one click succeeds.
+      if (attempt < retries && (res.status >= 502 || res.status === 429 || parsed === null)) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
+      }
+      return { ok: res.ok && parsed !== null, status: res.status, data: parsed };
+    } catch {
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
+      }
+    }
+  }
+  return { ok: false, status: lastStatus, data: null };
 }
 
 function InsetInputField({
@@ -243,16 +294,25 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
     dismissToast();
     window.scrollTo({ top: 0, behavior: 'auto' });
     let cancelled = false;
-    fetch('/api/razorpay/config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (data: { mode?: RazorpayMode; labName?: string; issue?: string | null } | null) => {
-          if (cancelled || !data) return;
-          setRazorpayMode(data.mode ?? 'sandbox');
-          setConfigIssue(data.issue ?? null);
-          if (data.labName) setMerchantName(data.labName);
-        },
-      )
+    fetchJsonWithRetry<{ mode?: RazorpayMode; labName?: string; issue?: string | null }>(
+      '/api/razorpay/config',
+      undefined,
+      1,
+    )
+      .then(({ ok, data }) => {
+        if (cancelled) return;
+        if (!ok || !data) {
+          setRazorpayMode('sandbox');
+          return;
+        }
+        const resolvedMode = data.mode ?? 'sandbox';
+        setRazorpayMode(resolvedMode);
+        setConfigIssue(data.issue ?? null);
+        if (data.labName) setMerchantName(data.labName);
+        if (resolvedMode === 'live' || resolvedMode === 'test') {
+          void loadRazorpayScript();
+        }
+      })
       .catch(() => {
         if (!cancelled) setRazorpayMode('sandbox');
       });
@@ -426,20 +486,23 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
       theme: { color: '#243531' },
       handler: async (response: RazorpayCheckoutResponse) => {
         try {
-          const verifyRes = await fetch('/api/orders/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              orderNumber: session.orderNumber,
-              orderToken: session.orderToken,
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            }),
-          });
-          const data = (await verifyRes.json()) as { order?: Order; error?: string };
-          if (!verifyRes.ok || !data.order) {
-            setError(data.error ?? 'Razorpay payment verification failed.');
+          const { ok, data } = await fetchJsonWithRetry<{ order?: Order; error?: string }>(
+            '/api/orders/verify',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                orderNumber: session.orderNumber,
+                orderToken: session.orderToken,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              }),
+            },
+            1,
+          );
+          if (!ok || !data?.order) {
+            setError(data?.error ?? 'Razorpay payment verification failed.');
             return;
           }
           handleOrderAccepted(data.order);
@@ -561,14 +624,22 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
 
     try {
       if (paymentMethod === 'razorpay') {
-        const res = await fetch('/api/orders/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderPayload()),
-        });
-        const data = (await res.json()) as Partial<PendingRazorpaySession> & { error?: string };
-        if (!res.ok || !data.orderNumber || !data.razorpayOrderId) {
-          setError(data.error ?? 'Could not initialize Razorpay checkout.');
+        const { ok, data } = await fetchJsonWithRetry<
+          Partial<PendingRazorpaySession> & { error?: string }
+        >(
+          '/api/orders/create',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(orderPayload()),
+          },
+          1,
+        );
+        if (!ok || !data?.orderNumber || !data.razorpayOrderId) {
+          setError(
+            data?.error ??
+              'Unable to reach the order server right now. Please try again or select Cash on Delivery.',
+          );
           setSubmitting(false);
           return;
         }
@@ -595,14 +666,20 @@ export default function CheckoutPage({ navigate }: CheckoutPageProps) {
         return;
       }
 
-      const res = await fetch('/api/orders/cod', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderPayload()),
-      });
-      const data = (await res.json()) as { order?: Order; error?: string };
-      if (!res.ok || !data.order) {
-        setError(data.error ?? 'Could not place your COD order.');
+      const { ok, data } = await fetchJsonWithRetry<{ order?: Order; error?: string }>(
+        '/api/orders/cod',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderPayload()),
+        },
+        1,
+      );
+      if (!ok || !data?.order) {
+        setError(
+          data?.error ??
+            'Unable to reach the order server right now. Please check your connection and try again.',
+        );
         setSubmitting(false);
         return;
       }

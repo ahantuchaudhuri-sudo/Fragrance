@@ -1,0 +1,82 @@
+[
+  {
+    "orderNumber": "ZT-1042",
+    "createdAt": "31 December 2026",
+    "items": [
+      {
+        "productId": "prod-old-manali-lanes",
+        "handle": "old-manali-lanes",
+        "title": "Old Manali Lanes",
+        "imageUrl": "/src/assets/images/gitt_old_manali_lanes_1798701104745.jpg",
+        "variantId": "om-50",
+        "size": "50 ml",
+        "sku": "ZT-OM-50",
+        "price": 1999,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 1999,
+    "shippingFee": 149,
+    "discountAmount": 0,
+    "total": 2148,
+    "taxIncluded": 327.66,
+    "shipping": {
+      "fullName": "Chaudhuri",
+      "email": "test@example.com",
+      "phone": "",
+      "address": "2 Park Street",
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "postalCode": "700020",
+      "country": "India",
+      "paymentMethod": "razorpay"
+    },
+    "status": "Pending Payment",
+    "paymentStatus": "pending",
+    "paymentMode": "sandbox",
+    "paymentVerified": false,
+    "razorpayOrderId": "order_blab_FBBCFD740C83",
+    "labName": "The Bombay Lab",
+    "labStatus": "Awaiting payment confirmation for The Bombay Lab"
+  },
+  {
+    "orderNumber": "ZT-1041",
+    "createdAt": "31 December 2026",
+    "items": [
+      {
+        "productId": "prod-old-manali-lanes",
+        "handle": "old-manali-lanes",
+        "title": "Old Manali Lanes",
+        "imageUrl": "/src/assets/images/gitt_old_manali_lanes_1798701104745.jpg",
+        "variantId": "om-50",
+        "size": "50 ml",
+        "sku": "ZT-OM-50",
+        "price": 1999,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 1999,
+    "shippingFee": 149,
+    "discountAmount": 0,
+    "total": 2148,
+    "taxIncluded": 327.66,
+    "shipping": {
+      "fullName": "Test User",
+      "email": "test@example.com",
+      "phone": "9876543210",
+      "address": "2 Park Street",
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "postalCode": "700020",
+      "country": "India",
+      "paymentMethod": "razorpay"
+    },
+    "status": "Pending Payment",
+    "paymentStatus": "pending",
+    "paymentMode": "sandbox",
+    "paymentVerified": false,
+    "razorpayOrderId": "order_blab_09A04798462C",
+    "labName": "The Bombay Lab",
+    "labStatus": "Awaiting payment confirmation for The Bombay Lab"
+  }
+]
